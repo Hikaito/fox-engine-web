@@ -1,7 +1,8 @@
 import type { Folder, Node } from "../document/nodes";
 import { History, setProp } from "../action/history";
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}) =>
+// shortcut funtion for writing an element in html
+const mkEl = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}): HTMLElementTagNameMap[K] =>
   Object.assign(document.createElement(tag), props);
 
 export function renderLayerView(
@@ -14,20 +15,20 @@ export function renderLayerView(
   let found: { node: Node; parent: Folder } | null = null;
 
   const list = (parent: Folder): HTMLUListElement => {
-    const ul = el("ul");
+    const ul = mkEl("ul");
     for (const node of parent.children) {
       if (node === selected) found = { node, parent };
-      const li = el("li");
-      const eye = el("input", { type: "checkbox", checked: node.visible, ariaLabel: `Show ${node.name}` });
+      const li = mkEl("li");
+      const eye = mkEl("input", { type: "checkbox", checked: node.visible, ariaLabel: `Show ${node.name}` });
       eye.onchange = () => history.run(setProp(node, "visible", eye.checked));
-      const name = el("button", {
+      const name = mkEl("button", {
         textContent: `${node.clip ? "↳ " : ""}${node.type === "folder" ? "📁 " : ""}${node.name}`,
         className: node === selected ? "selected" : "",
       });
       name.onclick = () => select(node);
       li.append(eye, name);
       if (node.type === "folder") {
-        const toggle = el("button", { textContent: node.expanded ? "▾" : "▸", ariaLabel: "Expand or collapse" });
+        const toggle = mkEl("button", { textContent: node.expanded ? "▾" : "▸", ariaLabel: "Expand or collapse" });
         toggle.onclick = () => { node.expanded = !node.expanded; select(node); };
         li.append(toggle);
         if (node.expanded) li.append(list(node));
@@ -39,9 +40,9 @@ export function renderLayerView(
   };
 
   const tree = list(root);
-  const tools = el("div", { className: "tools" });
+  const tools = mkEl("div", { className: "tools" });
   const button = (text: string, action: () => void, disabled = false) => {
-    const b = el("button", { textContent: text, disabled });
+    const b = mkEl("button", { textContent: text, disabled });
     b.onclick = action;
     tools.append(b);
   };
@@ -67,18 +68,18 @@ export function renderLayerView(
     }));
     button(node.clip ? "Unclip" : "Clip to below", () => history.run(setProp(node, "clip", !node.clip)));
 
-    const opacity = el("input", { type: "range", min: "0", max: "1", step: "0.05", value: String(node.alpha) });
+    const opacity = mkEl("input", { type: "range", min: "0", max: "1", step: "0.05", value: String(node.alpha) });
     opacity.onchange = () => history.run(setProp(node, "alpha", Number(opacity.value)));
-    const opacityLabel = el("label", { textContent: "Opacity " });
+    const opacityLabel = mkEl("label", { textContent: "Opacity " });
     opacityLabel.append(opacity);
     tools.append(opacityLabel);
 
     if (node.type === "layer") {
-      const color = el("input", { type: "color" });
+      const color = mkEl("input", { type: "color" });
       color.value = `#${((node.color ?? 0) & 0xffffff).toString(16).padStart(6, "0")}`;
       color.onchange = () =>
         history.run(setProp(node, "color", 0xff000000 | parseInt(color.value.slice(1), 16)));
-      const colorLabel = el("label", { textContent: "Color " });
+      const colorLabel = mkEl("label", { textContent: "Color " });
       colorLabel.append(color);
       tools.append(colorLabel);
       button("Original color", () => history.run(setProp(node, "color", null)), node.color === null);
