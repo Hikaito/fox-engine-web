@@ -1,5 +1,5 @@
 import "./style.css";
-import { importZip, type Project } from "./io/importZip";
+import { importZip, type Project } from "./modules/io/importZip";
 
 const input = document.querySelector<HTMLInputElement>("#file")!;
 const status = document.querySelector<HTMLParagraphElement>("#status")!;
