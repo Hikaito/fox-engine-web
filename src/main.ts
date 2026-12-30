@@ -1,11 +1,13 @@
 import "./style.css";
 import { importZip, type Project } from "./modules/io/importZip";
 import {
-  copyInto, createFolder, createInstance, createLayer, imagePaths, loadDoc, type Doc, type Node,
+  cloneNode, copyInto, createFolder, createInstance, createLayer, imagePaths, loadDoc, type Doc, type Node,
 } from "./modules/document/nodes";
 import { History } from "./modules/action/history";
 import { renderLayerView } from "./modules/ui/layerView";
 import { render, type Bitmaps } from "./modules/ui/preview";
+import { exportInstance, exportProject, readInstance } from "./modules/io/saveFiles";
+import { renderProjectMenu } from "./modules/ui/projectMenu";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const input = $<HTMLInputElement>("file");
@@ -19,6 +21,8 @@ let instance: Doc | null = null;
 let images: Bitmaps = new Map();
 let choices: Node[] = [];
 let selected: Node | null = null;
+let loaded: { project: Doc; files: Map<string, Uint8Array> } | null = null;
+
 
 function refresh() {
   if (!instance) return;
@@ -26,20 +30,6 @@ function refresh() {
   renderLayerView(layers, instance.root, history, selected, (node) => { selected = node; refresh(); });
 }
 const history = new History(refresh);
-
-// Use the zip's project file if it has one; otherwise list every PNG as a layer.
-function findProject(zip: Project): Doc {
-  for (const [path, bytes] of zip.files) {
-    if (!/\.(json|txt)$/i.test(path)) continue;
-    try { return loadDoc(new TextDecoder().decode(bytes)); } catch { /* not a project file */ }
-  }
-  const root = createFolder("root");
-  root.children = [...zip.files.keys()]
-    .filter((p) => /\.png$/i.test(p))
-    .sort()
-    .map((p) => createLayer(p.split("/").pop()!.replace(/\.png$/i, ""), p, p));
-  return { formatVersion: 1, projectId: crypto.randomUUID(), name: zip.name, root };
-}
 
 async function open(file: File) {
   const zip = await importZip(file);
@@ -100,3 +90,86 @@ input.onchange = async () => {
   }
   input.value = "";
 };
+
+function show(next: Doc) {
+  instance = next;
+  selected = null;
+  history.clear();
+  refresh();
+}
+
+function addNodes(nodes: Node[]) {
+  if (!instance) return;
+  const root = instance.root;
+  const copies = nodes.map(cloneNode);
+  selected = copies[0] ?? null;
+  history.run({
+    execute: () => { root.children.unshift(...copies); },
+    undo: () => { root.children = root.children.filter((n) => !copies.includes(n)); },
+  });
+}
+
+// Use the zip's project file if it has one; otherwise list every PNG as a layer.
+function findProject(zip: Project): Doc {
+  const candidates = ["project.json", ...zip.files.keys()].filter((p) => /\.(json|txt)$/i.test(p));
+  for (const path of candidates) {
+    const bytes = zip.files.get(path);
+    if (!bytes) continue;
+    try { return loadDoc(new TextDecoder().decode(bytes)); } catch { /* not a project file */ }
+  }
+  // No project file: every PNG becomes a layer. The ID stays the same on re-import.
+  const root = createFolder("root");
+  root.children = [...zip.files.keys()]
+    .filter((p) => /\.png$/i.test(p))
+    .sort()
+    .map((p) => createLayer(p.split("/").pop()!.replace(/\.png$/i, ""), p, p));
+  return { formatVersion: 1, projectId: `png:${zip.name}`, name: zip.name, root };
+}
+
+async function openProject(file: File) {
+  const zip = await importZip(file);
+  const project = findProject(zip);
+  const bitmaps: Bitmaps = new Map();
+  for (const [id, path] of imagePaths(project)) {
+    const bytes = zip.files.get(path);
+    if (!bytes) throw new Error(`The zip is missing ${path}.`);
+    bitmaps.set(id, await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: "image/png" })));
+  }
+  if (bitmaps.size === 0) throw new Error("No PNG images were found.");
+
+  loaded = { project, files: zip.files };
+  images = bitmaps;
+  canvas.width = Math.max(...[...images.values()].map((i) => i.width));
+  canvas.height = Math.max(...[...images.values()].map((i) => i.height));
+  renderProjectMenu($("menu"), project.root, addNodes);
+  show(createInstance(project, project.name));
+  for (const id of ["openInstance", "saveInstance", "saveProject"]) {
+    $<HTMLButtonElement>(id).disabled = false;
+  }
+}
+
+async function attempt(action: () => void | Promise<void>, success: string) {
+  try {
+    await action();
+    $("status").textContent = success;
+  } catch (error) {
+    $("status").textContent = `That didn’t work: ${(error as Error).message}`;
+  }
+}
+
+function onPick(id: string, handle: (file: File) => Promise<void>, success: string) {
+  const input = $<HTMLInputElement>(id);
+  input.onchange = async () => {
+    const file = input.files?.[0];
+    if (file) await attempt(() => handle(file), success);
+    input.value = "";
+  };
+}
+
+onPick("file", openProject, "Project imported. Add items from the Project menu.");
+onPick("instanceFile", async (file) => show(await readInstance(file, loaded!.project)), "Instance imported.");
+
+$("openInstance").onclick = () => $("instanceFile").click();
+$("saveInstance").onclick = () => attempt(() => exportInstance(instance!), "Instance exported.");
+$("saveProject").onclick = () =>
+  attempt(() => exportProject(instance!, loaded!.project, loaded!.files), "Project exported.");

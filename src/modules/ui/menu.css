@@ -1,0 +1,6 @@
+
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.dropdown { position: relative; }
+.dropdown > summary { cursor: pointer; }
+#menu { position: absolute; z-index: 1; top: 100%; left: 0; min-width: 240px; max-height: 70vh; overflow: auto; padding: 8px; background: Canvas; border: 1px solid #8886; }
+#menu ul { list-style: none; margin: 0; padding-left: 12px; }

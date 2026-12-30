@@ -41,13 +41,13 @@ export function renderLayerView(
 
   const tree = list(root);
   const tools = mkEl("div", { className: "tools" });
-  const button = (text: string, action: () => void, disabled = false) => {
+  const mkButton = (text: string, action: () => void, disabled = false) => {
     const b = mkEl("button", { textContent: text, disabled });
     b.onclick = action;
     tools.append(b);
   };
-  button("Undo", () => history.undo());
-  button("Redo", () => history.redo());
+  mkButton("Undo", () => history.undo());
+  mkButton("Redo", () => history.redo());
 
   const hit = found as { node: Node; parent: Folder } | null;
   if (hit) {
@@ -60,14 +60,19 @@ export function renderLayerView(
       };
       history.run({ execute: swap, undo: swap });
     };
-    button("Move up", () => move(index - 1), index === 0);
-    button("Move down", () => move(index + 1), index === parent.children.length - 1);
-    button("Delete", () => history.run({
+
+    // configure movement control
+    mkButton("Move up", () => move(index - 1), index === 0);
+    mkButton("Move down", () => move(index + 1), index === parent.children.length - 1);
+    mkButton("Delete", () => history.run({
       execute: () => { parent.children.splice(index, 1); },
       undo: () => { parent.children.splice(index, 0, node); },
     }));
-    button(node.clip ? "Unclip" : "Clip to below", () => history.run(setProp(node, "clip", !node.clip)));
 
+    // configure clipping toggle
+    mkButton(node.clip ? "Unclip" : "Clip to below", () => history.run(setProp(node, "clip", !node.clip)));
+
+    // configure opacity and label
     const opacity = mkEl("input", { type: "range", min: "0", max: "1", step: "0.05", value: String(node.alpha) });
     opacity.onchange = () => history.run(setProp(node, "alpha", Number(opacity.value)));
     const opacityLabel = mkEl("label", { textContent: "Opacity " });
@@ -75,14 +80,22 @@ export function renderLayerView(
     tools.append(opacityLabel);
 
     if (node.type === "layer") {
+      //#region color control
+      // configure color picker
       const color = mkEl("input", { type: "color" });
       color.value = `#${((node.color ?? 0) & 0xffffff).toString(16).padStart(6, "0")}`;
       color.onchange = () =>
         history.run(setProp(node, "color", 0xff000000 | parseInt(color.value.slice(1), 16)));
+
+      // configure label for color picker
       const colorLabel = mkEl("label", { textContent: "Color " });
+
       colorLabel.append(color);
       tools.append(colorLabel);
-      button("Original color", () => history.run(setProp(node, "color", null)), node.color === null);
+
+      // configure color reset button 
+      mkButton("Original color", () => history.run(setProp(node, "color", null)), node.color === null);
+      //#endregion
     }
   }
   container.replaceChildren(tools, tree);

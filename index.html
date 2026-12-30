@@ -7,8 +7,14 @@
 </head>
 <body>
   <div id="app"></div>
-   
-  <header><label>Import project (.zip) <input id="file" type="file" accept=".zip"></label></header>
+  <header>
+    <label>Import project (.zip) <input id="file" type="file" accept=".zip"></label>
+    <details class="dropdown"><summary>Project menu</summary><div id="menu">Import a project first.</div></details>
+    <button id="openInstance" disabled>Import instance</button>
+    <input id="instanceFile" type="file" accept=".json" hidden>
+    <button id="saveInstance" disabled>Export instance</button>
+    <button id="saveProject" disabled>Export as project</button>
+  </header>
   <p id="status" role="status">Import a zip file to begin.</p>
   <main>
     <section id="preview" aria-label="Preview"><canvas id="canvas" width="0" height="0"></canvas></section>
