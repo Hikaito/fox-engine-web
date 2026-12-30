@@ -117,14 +117,43 @@ function findProject(zip: Project): Doc {
     if (!bytes) continue;
     try { return loadDoc(new TextDecoder().decode(bytes)); } catch { /* not a project file */ }
   }
-  // No project file: every PNG becomes a layer. The ID stays the same on re-import.
+
   const root = createFolder("root");
-  root.children = [...zip.files.keys()]
-    .filter((p) => /\.png$/i.test(p))
-    .sort()
-    .map((p) => createLayer(p.split("/").pop()!.replace(/\.png$/i, ""), p, p));
+  const folders = new Map([["", root]]);
+  for (const path of [...zip.files.keys()].filter((p) => /\.png$/i.test(p)).sort()) {
+    const parts = path.split("/");
+    const fileName = parts.pop()!;
+    let parent = root;
+    let key = "";
+    for (const part of parts) {
+      key += `${part}/`;
+      let folder = folders.get(key);
+      if (!folder) {
+        folder = createFolder(part);
+        folders.set(key, folder);
+        parent.children.push(folder);
+      }
+      parent = folder;
+    }
+    parent.children.push(createLayer(fileName.replace(/\.png$/i, ""), path, path));
+  }
   return { formatVersion: 1, projectId: `png:${zip.name}`, name: zip.name, root };
 }
+// function findProject(zip: Project): Doc {
+//   const candidates = ["project.json", ...zip.files.keys()].filter((p) => /\.(json|txt)$/i.test(p));
+//   for (const path of candidates) {
+//     const bytes = zip.files.get(path);
+//     if (!bytes) continue;
+//     try { return loadDoc(new TextDecoder().decode(bytes)); } catch { /* not a project file */ }
+//   }
+//   // No project file: every PNG becomes a layer. The ID stays the same on re-import.
+//   const root = createFolder("root");
+//   root.children = [...zip.files.keys()]
+//     .filter((p) => /\.png$/i.test(p))
+//     .sort()
+//     .map((p) => createLayer(p.split("/").pop()!.replace(/\.png$/i, ""), p, p));
+//   return { formatVersion: 1, projectId: `png:${zip.name}`, name: zip.name, root };
+// }
 
 async function openProject(file: File) {
   const zip = await importZip(file);

@@ -1,7 +1,8 @@
 // One format for both projects (master copies) and instances (save files).
 
-export type NodeId = string;  // identifies one node in one document
-export type ImageId = string; // identifies an image; several layers may share it
+export type NodeId = string;        // identifies one node in one document
+export type ImageId = string;       // identifies an image; several layers may share it
+export type Node = Layer | Folder;  // type value of a node
 
 // core --------------------------------------------
 interface NodeBase {
@@ -17,16 +18,14 @@ export interface ImageSource {
   filePath?: string;    // path in the zip, using "/"; required in projects, ignored in instances
 }
 
-export type Node = Layer | Folder;
-
 // expansions ----------------------------------------------
 export interface Layer extends NodeBase, ImageSource {
-  type: "layer";        // type as layer
+  type: "layer";        // type as layer (needed for json unpacking)
   color: number | null; // signed 32-bit ARGB; null = original colors; fill color of layer
 }
 
 export interface Folder extends NodeBase {
-  type: "folder";           // type as folder
+  type: "folder";           // type as folder (needed for json unpacking)
   children: Node[];         // array of children nested inside; first child is the top of the stack
   expanded: boolean;        // cosmetic value for layer display; only used in instance view
   clipImage: ImageSource | null; // the old intersect_clip + intersect_image
@@ -35,7 +34,7 @@ export interface Folder extends NodeBase {
 // document is root structure of the whole tree
 export interface Doc {
   formatVersion: 1;
-  projectId: string;                 // which image zip this belongs to
+  projectId: string;                 // which image zip folder this belongs to
   name: string;
   root: Folder;
 }
@@ -98,8 +97,10 @@ export function copyInto(project: Doc, node: Node, instance: Doc, target: Folder
   return copy;
 }
 
+// export to json
 export const saveDoc = (doc: Doc): string => JSON.stringify(doc, null, 2);
 
+// import from json
 export function loadDoc(text: string): Doc {
   const doc = JSON.parse(text) as Doc;
   if (doc.formatVersion !== 1 || doc.root?.type !== "folder") {

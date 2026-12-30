@@ -1,7 +1,7 @@
 // action object, representing an action taken in the program
 export interface Command { execute(): void; undo(): void }
 
-// history management object, 
+// history management object 
 export class History {
   private done: Command[] = [];
   private undone: Command[] = [];
