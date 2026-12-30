@@ -16,6 +16,7 @@ interface NodeBase {
 export interface ImageSource {
   image: ImageId;       // ID of an image, linking abstractly to a path
   filePath?: string;    // path in the zip, using "/"; required in projects, ignored in instances
+  projectId?: string;   // specific project an image comes from 
 }
 
 // expansions ----------------------------------------------
