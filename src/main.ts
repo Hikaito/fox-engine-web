@@ -1,10 +1,10 @@
 import "./style.css";
-import { importZip, type Project } from "./modules/io/importZip";
-import { exportInstance, exportProject, readInstance, type Loaded } from "./modules/io/saveFiles";
+import { exportInstance, exportProject } from "./modules/io/saveFiles";
+import { readInstance, importZip } from "./modules/io/loadFiles";
+import { type Loaded, type Project} from "./modules/io/ioCore";
 import { clearAll, load, save } from "./modules/io/storage";
-import {
-  cloneNode, createFolder, createInstance, createLayer, imagePaths, loadDoc, type Doc, type Node,
-} from "./modules/document/nodes";
+import { cloneNode, createFolder, createInstance, createLayer, type Doc, type Node } from "./modules/document/nodes";
+import { loadDoc, imagePaths} from "./modules/document/operations.ts";
 import { imageKey, stamp } from "./modules/document/sources";
 import { History } from "./modules/action/history";
 import { renderLayerView } from "./modules/ui/layerView";

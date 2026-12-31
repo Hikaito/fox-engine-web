@@ -4,7 +4,7 @@ export type NodeId = string;        // identifies one node in one document
 export type ImageId = string;       // identifies an image; several layers may share it
 export type Node = Layer | Folder;  // type value of a node
 
-// core --------------------------------------------
+//#region core functionality
 interface NodeBase {
   id: NodeId;       // ID of node object
   name: string;     // name of node object, default to image name
@@ -19,7 +19,8 @@ export interface ImageSource {
   projectId?: string;   // specific project an image comes from 
 }
 
-// expansions ----------------------------------------------
+//#endregion
+//#region extensions
 export interface Layer extends NodeBase, ImageSource {
   type: "layer";        // type as layer (needed for json unpacking)
   color: number | null; // signed 32-bit ARGB; null = original colors; fill color of layer
@@ -39,8 +40,8 @@ export interface Doc {
   name: string;
   root: Folder;
 }
-
-// initializations ----------------------------------
+//#endregion
+//#region constructors
 const base = (name: string) => ({
   id: crypto.randomUUID(), name, alpha: 1, visible: true, clip: false,
 });
@@ -59,53 +60,13 @@ export const createInstance = (project: Doc, name: string): Doc => ({
   name,
   root: createFolder("root"),
 });
+//#endregion
 
-// operations ------------------------------------
+//#region operations
 /** Deep copy with new node IDs. Image IDs stay the same. */
 export function cloneNode(node: Node): Node {
   const id = crypto.randomUUID();
   return node.type === "layer"
     ? { ...node, id }
     : { ...node, id, children: node.children.map(cloneNode) };
-}
-
-/** Image ID -> path for a project. Throws if a path is missing or two paths disagree. */
-export function imagePaths(project: Doc): Map<ImageId, string> {
-  const paths = new Map<ImageId, string>();
-  const add = ({ image, filePath }: ImageSource) => {
-    if (!filePath) throw new Error(`Image ${image} has no file path.`);
-    if ((paths.get(image) ?? filePath) !== filePath) {
-      throw new Error(`Image ${image} points to two different files.`);
-    }
-    paths.set(image, filePath);
-  };
-  const visit = (node: Node) => {
-    if (node.type === "layer") return add(node);
-    if (node.clipImage) add(node.clipImage);
-    node.children.forEach(visit);
-  };
-  visit(project.root);
-  return paths;
-}
-
-/** Copy a layer or a whole folder from the project into an instance. */
-export function copyInto(project: Doc, node: Node, instance: Doc, target: Folder, index = 0): Node {
-  if (project.projectId !== instance.projectId) {
-    throw new Error("That instance belongs to a different project.");
-  }
-  const copy = cloneNode(node);
-  target.children.splice(index, 0, copy);
-  return copy;
-}
-
-// export to json
-export const saveDoc = (doc: Doc): string => JSON.stringify(doc, null, 2);
-
-// import from json
-export function loadDoc(text: string): Doc {
-  const doc = JSON.parse(text) as Doc;
-  if (doc.formatVersion !== 1 || doc.root?.type !== "folder") {
-    throw new Error("This isn't a supported project or instance file.");
-  }
-  return doc;
 }

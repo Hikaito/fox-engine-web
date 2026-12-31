@@ -1,16 +1,7 @@
 import type { Folder, Node } from "../document/nodes";
-import { createFolder} from "../document/nodes";
 import { History, setProp } from "../action/history";
-import { makeButton as mkButton, makeElement as mkEl } from "./shortcuts";
-
-/** Replace `count` items at `index` with `items`, undoably. */
-function splice(folder: Folder, index: number, count: number, ...items: Node[]) {
-  let removed: Node[] = [];
-  return {
-    execute: () => { removed = folder.children.splice(index, count, ...items); },
-    undo: () => { folder.children.splice(index, items.length, ...removed); },
-  };
-}
+import { makeElement as mkEl } from "./shortcuts";
+import { layerTools } from "./layerTools";
 
 export function renderLayerView(
   container: HTMLElement,
@@ -18,10 +9,11 @@ export function renderLayerView(
   history: History,
   selected: Node | null,
   select: (node: Node) => void,
-) {
+){
   let found: { node: Node; parent: Folder } | null = null;
   const folders: { folder: Folder; label: string }[] = [{ folder: root, label: "Top level" }];
 
+  //#region layer list
   // Walks every node, including collapsed ones, to find the selection and all folders.
   const list = (parent: Folder, path: string, inSelection: boolean): HTMLUListElement => {
     const ul = mkEl("ul");
@@ -50,87 +42,11 @@ export function renderLayerView(
     }
     return ul;
   };
+  //#endregion
 
+  //#region generate sidebar
   const tree = list(root, "", false);
-  const tools = mkEl("div", { className: "tools" });
-  
-  mkButton("Undo", () => history.undo(), tools);
-  mkButton("Redo", () => history.redo(), tools);
-  mkButton("New folder", () => {
-    const name = prompt("Folder name", "New folder")?.trim();
-    if (!name) return;
-    // Inside a selected folder, beside a selected layer, otherwise at the top level.
-    const target = hit?.node.type === "folder" ? hit.node : hit?.parent ?? root;
-    const index = hit?.node.type === "layer" ? target.children.indexOf(hit.node) : 0;
-    const folder = createFolder(name);
-    target.expanded = true;
-    history.run(splice(target, index, 0, folder));
-    select(folder);
-  }, tools);
-
-  const hit = found as { node: Node; parent: Folder } | null;
-  if (hit) {
-    const { node, parent } = hit;
-    const index = parent.children.indexOf(node);
-    const move = (to: number) => {
-      const swap = () => {
-        const c = parent.children;
-        [c[index], c[to]] = [c[to], c[index]];
-      };
-      history.run({ execute: swap, undo: swap });
-    };
-
-    // configure movement control
-    const moveTo = mkEl("select", { ariaLabel: "Move to folder" });
-
-    mkButton("Move up", () => move(index - 1), tools, index === 0);
-    mkButton("Move down", () => move(index + 1), tools, index === parent.children.length - 1);
-    moveTo.add(new Option("Move to…", ""));
-    folders.forEach((f, i) => { if (f.folder !== parent) moveTo.add(new Option(f.label, String(i))); });
-    moveTo.onchange = () => {
-      const target = folders[Number(moveTo.value)].folder;
-      const out = splice(parent, index, 1);
-      const into = splice(target, 0, 0, node);
-      target.expanded = true;
-      history.run({
-        execute: () => { out.execute(); into.execute(); },
-        undo: () => { into.undo(); out.undo(); },
-      });
-    };
-    tools.append(moveTo);
-        if (node.type === "folder") {
-      mkButton("Delete folder and contents", () => history.run(splice(parent, index, 1)), tools);
-      mkButton("Delete folder, keep contents", () => history.run(splice(parent, index, 1, ...node.children)), tools);
-    } else {
-      mkButton("Delete", () => history.run(splice(parent, index, 1)), tools);
-    }
-
-    // configure clipping toggle
-    mkButton(node.clip ? "Unclip" : "Clip to below", () => history.run(setProp(node, "clip", !node.clip)), tools);
-
-    //#region opacity
-    // configure label for opacity
-    const opacityLabel = mkEl("label", { textContent: "Opacity " }, tools);
-    // opacity slider
-    const opacity = mkEl("input", { type: "range", min: "0", max: "1", step: "0.05", value: String(node.alpha) }, opacityLabel);
-    opacity.onchange = () => history.run(setProp(node, "alpha", Number(opacity.value)));
-    //#endregion
-
-    if (node.type === "layer") {
-      //#region color control
-      // configure label for color picker
-      const colorLabel = mkEl("label", { textContent: "Color " }, tools);
-      
-      // configure color picker
-      const color = mkEl("input", { type: "color" }, colorLabel);
-      color.value = `#${((node.color ?? 0) & 0xffffff).toString(16).padStart(6, "0")}`;
-      color.onchange = () =>
-        history.run(setProp(node, "color", 0xff000000 | parseInt(color.value.slice(1), 16)));
-      
-      // configure color reset button 
-      mkButton("Original color", () => history.run(setProp(node, "color", null)), tools, node.color === null);
-      //#endregion
-    }
-  }
+  const tools = layerTools(history, root, folders, select, found);
   container.replaceChildren(tools, tree);
+  //#endregion
 }

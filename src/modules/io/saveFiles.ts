@@ -1,9 +1,10 @@
 import { strToU8, zipSync, type Zippable } from "fflate";
-import { imagePaths, loadDoc, saveDoc, type Doc } from "../document/nodes";
-import { imageKey, sources, stamp } from "../document/sources";
+import {type Doc } from "../document/nodes";
+import { imagePaths, saveDoc } from "../document/operations";
+import { imageKey, sources } from "../document/sources";
+import {type Loaded} from "./ioCore.ts";
 
-export interface Loaded { project: Doc; files: Map<string, Uint8Array> }
-
+// download core function
 function download(name: string, data: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const link = document.createElement("a");
@@ -13,13 +14,14 @@ function download(name: string, data: BlobPart, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// download save file of doc object
 export function exportInstance(instance: Doc) {
   download(`${instance.name}.instance.json`, saveDoc(instance), "application/json");
 }
 
-/** Merge everything the instance uses into one new, self-contained project. */
+// merge an instance and all its resources into a new, self-contained project
 export function exportProject(instance: Doc, projects: Loaded[]) {
-  const doc: Doc = { ...structuredClone(instance), projectId: crypto.randomUUID() };
+  const doc: Doc = { ...structuredClone(instance), projectId: crypto.randomUUID() };  // generate document
   const zip: Zippable = {};
   const merged = new Map<string, { image: string; filePath: string }>();
 
@@ -40,15 +42,4 @@ export function exportProject(instance: Doc, projects: Loaded[]) {
   }
   zip["project.json"] = strToU8(saveDoc(doc));
   download(`${doc.name}.zip`, new Uint8Array(zipSync(zip)), "application/zip");
-}
-
-/** Read an instance file and check that every image it needs is loaded. */
-export async function readInstance(file: File, projects: Loaded[]): Promise<Doc> {
-  const doc = loadDoc(await file.text());
-  stamp(doc.root, doc.projectId);
-  const known = new Set(projects.flatMap(({ project }) =>
-    [...imagePaths(project).keys()].map((image) => imageKey({ image, projectId: project.projectId }))));
-  const missing = sources(doc.root).find((s) => !known.has(imageKey(s)));
-  if (missing) throw new Error(`Import the project with ID “${missing.projectId}” first.`);
-  return doc;
 }

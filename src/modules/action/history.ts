@@ -7,20 +7,24 @@ export class History {
   private undone: Command[] = [];
   constructor(private onChange: () => void) {}
 
+  // execute a command
   run(command: Command) {
     command.execute();
     this.done.push(command);
     this.undone = [];
     this.onChange();
   }
+  // undo last command
   undo() {
     const c = this.done.pop();
     if (c) { c.undo(); this.undone.push(c); this.onChange(); }
   }
+  // redo last undone command
   redo() {
     const c = this.undone.pop();
     if (c) { c.execute(); this.done.push(c); this.onChange(); }
   }
+  // wipe command lists
   clear() { this.done = []; this.undone = []; }
 }
 

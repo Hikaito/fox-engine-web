@@ -2,6 +2,22 @@
 const STALE_MS = 7 * 24 * 60 * 60 * 1000;
 const NAMES = ["projects", "instance", "seen"];
 
+//#region public interface
+export async function save(key: string, value: unknown) {
+  const id = await tab;
+  await put(`${id}:${key}`, value);
+  await put(`${id}:seen`, Date.now());
+}
+export async function load<T>(key: string) {
+  return get<T>(`${await tab}:${key}`);
+}
+export async function clearAll() {
+  const id = await tab;
+  for (const name of NAMES) await remove(`${id}:${name}`);
+}
+//#endregion
+
+// use data persistence
 const opened = new Promise<IDBDatabase>((resolve, reject) => {
   const request = indexedDB.open("fox-engine-web", 1);
   request.onupgradeneeded = () => request.result.createObjectStore("state");
@@ -9,6 +25,7 @@ const opened = new Promise<IDBDatabase>((resolve, reject) => {
   request.onerror = () => reject(request.error);
 });
 
+//#region data persistence operations (internal)
 async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest): Promise<T> {
   const tx = (await opened).transaction("state", mode);
   const request = action(tx.objectStore("state"));
@@ -20,8 +37,10 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
 const get = <T>(key: string) => run<T | undefined>("readonly", (s) => s.get(key));
 const put = (key: string, value: unknown) => run<void>("readwrite", (s) => s.put(value, key));
 const remove = (key: string) => run<void>("readwrite", (s) => s.delete(key));
+//#endregion
 
-/** Hold a lock for as long as this page is open. False if another tab has it. */
+//#region data ownership lock
+//Hold a lock for as long as this page is open. False if another tab has it.
 const lock = (id: string) => new Promise<boolean>((resolve) => {
   navigator.locks.request(`fox-tab:${id}`, { ifAvailable: true }, (held) => {
     resolve(held !== null);
@@ -45,8 +64,10 @@ async function claimTab(): Promise<string> {
   sessionStorage.setItem("fox-tab", id);
   return id;
 }
+//#endregion
 
-/** Delete data from tabs that are closed and haven't saved for a week. */
+//#region data cleanup
+// Delete data from tabs that are closed and haven't saved for a week. */
 async function removeStale() {
   const keys = await run<string[]>("readonly", (s) => s.getAllKeys());
   const open = new Set((await navigator.locks.query()).held?.map((l) => l.name));
@@ -60,16 +81,5 @@ async function removeStale() {
 
 const tab = claimTab();
 tab.then(removeStale).catch(console.warn);
+//#endregion
 
-export async function save(key: string, value: unknown) {
-  const id = await tab;
-  await put(`${id}:${key}`, value);
-  await put(`${id}:seen`, Date.now());
-}
-export async function load<T>(key: string) {
-  return get<T>(`${await tab}:${key}`);
-}
-export async function clearAll() {
-  const id = await tab;
-  for (const name of NAMES) await remove(`${id}:${name}`);
-}
