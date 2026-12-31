@@ -39,11 +39,12 @@ function show(next: Doc) {
   selected = null;
   history.clear();
   refresh();
+  topbar.update(projects.length > 0);
 }
 //#endregion
 
 //#region topbar setup
-const topbar = createTopbar(document.getElementById("topbar")!, makeButton, {
+const topbar = createTopbar(document.getElementById("topbar")!, {
   addProject: (file) => attempt(() => openProject(file), "Project added."),
   importInstance: (file) => attempt(async () => show(await readInstance(file, projects)), "Instance imported."),
   exportInstance: () => attempt(() => exportInstance(instance!), "Instance exported."),

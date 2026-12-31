@@ -1,9 +1,4 @@
-export type MakeButton = (
-  text: string,
-  action: () => void,
-  parent: HTMLElement,
-  visible?: boolean,
-) => unknown;
+import { makeButton, makeElement } from "./shortcuts";
 
 export interface TopbarActions {
   addProject(file: File): void | Promise<void>;
@@ -26,7 +21,7 @@ function pickFile(accept: string, handle: (file: File) => void | Promise<void>) 
   input.click();
 }
 
-export function createTopbar(parent: HTMLElement, makeButton: MakeButton, actions: TopbarActions) {
+export function createTopbar(parent: HTMLElement, actions: TopbarActions) {
   // The project menu is created once, so redrawing the buttons doesn't erase it.
   const dropdown = document.createElement("details");
   dropdown.className = "dropdown";
@@ -37,9 +32,10 @@ export function createTopbar(parent: HTMLElement, makeButton: MakeButton, action
   menu.textContent = "Import a project first.";
   dropdown.append(summary, menu);
 
-  const before = document.createElement("span");
+  const before = document.createElement("div");
+  before.className = "buttonRow";
   const after = document.createElement("span");
-  before.style.display = after.style.display = "contents";
+  //before.style.display = after.style.display = "contents";
   parent.replaceChildren(before, dropdown, after);
 
   /** Redraw the buttons. Pass true once a project is loaded. */
@@ -47,11 +43,11 @@ export function createTopbar(parent: HTMLElement, makeButton: MakeButton, action
     before.replaceChildren();
     after.replaceChildren();
     makeButton("Add project", () => pickFile(".zip", actions.addProject), before);
-    makeButton("Import instance", () => pickFile(".json", actions.importInstance), after, hasProject);
-    makeButton("Export instance", () => actions.exportInstance(), after, hasProject);
-    makeButton("Export as project", () => actions.exportProject(), after, hasProject);
-    makeButton("Export image", () => actions.exportImage(), after, hasProject);
-    makeButton("New project", () => actions.reset(), after);
+    makeButton("Export as project", () => actions.exportProject(), before, !hasProject);
+    makeButton("Import instance", () => pickFile(".json", actions.importInstance), before, !hasProject);
+    makeButton("Export instance", () => actions.exportInstance(), before, !hasProject);
+    makeButton("Export image", () => actions.exportImage(), before, !hasProject);
+    makeButton("New project", () => actions.reset(), before);
   }
 
   update(false);
