@@ -1,6 +1,6 @@
 // IndexedDB storage, separate for each browser tab.
 const STALE_MS = 7 * 24 * 60 * 60 * 1000;
-const NAMES = ["project", "instance", "seen"];
+const NAMES = ["projects", "instance", "seen"];
 
 const opened = new Promise<IDBDatabase>((resolve, reject) => {
   const request = indexedDB.open("fox-engine-web", 1);

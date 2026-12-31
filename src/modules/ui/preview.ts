@@ -1,4 +1,5 @@
 import type { Folder, ImageId, Layer, Node } from "../document/nodes";
+import { imageKey } from "../document/sources";
 
 export type Bitmaps = Map<ImageId, ImageBitmap>;
 
@@ -9,7 +10,7 @@ function blank(w: number, h: number) {
 
 function layerRaster(layer: Layer, images: Bitmaps, w: number, h: number) {
   const { canvas, ctx } = blank(w, h);
-  const bitmap = images.get(layer.image);
+  const bitmap = images.get(imageKey(layer));      // was images.get(layer.image)
   if (!bitmap) return canvas;
   ctx.drawImage(bitmap, 0, 0);
   if (layer.color !== null) {
@@ -37,7 +38,7 @@ export function composite(folder: Folder, images: Bitmaps, w: number, h: number)
   const raster = (node: Node) => {
     if (node.type === "layer") return layerRaster(node, images, w, h);
     const canvas = composite(node, images, w, h);
-    const mask = node.clipImage && images.get(node.clipImage.image);
+    const mask = node.clipImage && images.get(imageKey(node.clipImage));
     if (mask) {
       const ctx = canvas.getContext("2d")!;
       ctx.globalCompositeOperation = "destination-in";
