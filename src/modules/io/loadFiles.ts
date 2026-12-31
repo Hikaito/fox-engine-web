@@ -5,7 +5,6 @@ import {type Loaded, type Project} from "./ioCore.ts";
 import { unzip, type Unzipped } from "fflate";
 import { createFolder} from "../document/nodes";
 
-
 // evaluate a file's path
 const isJunk = (path: string) =>
   path.endsWith("/") || path.startsWith("__MACOSX/") || /(^|\/)(\.DS_Store|Thumbs\.db)$/.test(path);

@@ -1,4 +1,4 @@
-import { makeButton, makeElement } from "./shortcuts";
+import { makeButton } from "./shortcuts";
 
 export interface TopbarActions {
   addProject(file: File): void | Promise<void>;
