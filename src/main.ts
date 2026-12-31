@@ -11,7 +11,6 @@ import { renderLayerView } from "./modules/ui/layerView";
 import { render, type Bitmaps } from "./modules/services/preview.ts";
 import { renderProjectMenu } from "./modules/ui/projectMenu";
 import { createTopbar} from "./modules/ui/topbar";
-import { makeButton} from "./modules/ui/shortcuts.ts";
 import { saveImage } from "./modules/io/saveImage.ts";
 
 //#region "global constants"
