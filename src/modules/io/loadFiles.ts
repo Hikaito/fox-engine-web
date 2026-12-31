@@ -1,8 +1,10 @@
-import {type Doc} from "../document/nodes";
+import {type Doc, createLayer} from "../document/nodes";
 import { imagePaths, loadDoc } from "../document/operations";
 import { imageKey, sources, stamp } from "../document/sources";
 import {type Loaded, type Project} from "./ioCore.ts";
 import { unzip, type Unzipped } from "fflate";
+import { createFolder} from "../document/nodes";
+
 
 // evaluate a file's path
 const isJunk = (path: string) =>
@@ -36,4 +38,35 @@ export async function readInstance(file: File, projects: Loaded[]): Promise<Doc>
   const missing = sources(doc.root).find((s) => !known.has(imageKey(s)));
   if (missing) throw new Error(`Import the project with ID “${missing.projectId}” first.`);
   return doc;
+}
+
+// import zip as project
+export function findProject(zip: Project): Doc {
+  const candidates = ["project.json", ...zip.files.keys()].filter((p) => /\.(json|txt)$/i.test(p));
+  for (const path of candidates) {
+    const bytes = zip.files.get(path);
+    if (!bytes) continue;
+    try { return loadDoc(new TextDecoder().decode(bytes)); } catch { /* not a project file */ }
+  }
+
+  const root = createFolder("root");
+  const folders = new Map([["", root]]);
+  for (const path of [...zip.files.keys()].filter((p) => /\.png$/i.test(p)).sort()) {
+    const parts = path.split("/");
+    const fileName = parts.pop()!;
+    let parent = root;
+    let key = "";
+    for (const part of parts) {
+      key += `${part}/`;
+      let folder = folders.get(key);
+      if (!folder) {
+        folder = createFolder(part);
+        folders.set(key, folder);
+        parent.children.push(folder);
+      }
+      parent = folder;
+    }
+    parent.children.push(createLayer(fileName.replace(/\.png$/i, ""), path, path));
+  }
+  return { formatVersion: 1, projectId: `png:${zip.name}`, name: zip.name, root };
 }

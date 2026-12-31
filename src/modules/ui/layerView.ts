@@ -1,5 +1,5 @@
 import type { Folder, Node } from "../document/nodes";
-import { History, setProp } from "../action/history";
+import { History, setProp } from "../services/history";
 import { makeElement as mkEl } from "./shortcuts";
 import { layerTools } from "./layerTools";
 

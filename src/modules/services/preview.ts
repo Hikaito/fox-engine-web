@@ -3,14 +3,17 @@ import { imageKey } from "../document/sources";
 
 export type Bitmaps = Map<ImageId, ImageBitmap>;
 
+//#region internal operations
+// generate empty canvas
 function blank(w: number, h: number) {
   const canvas = new OffscreenCanvas(w, h);
   return { canvas, ctx: canvas.getContext("2d")! };
 }
 
+// generate image on empty canvas from raw data
 function layerRaster(layer: Layer, images: Bitmaps, w: number, h: number) {
   const { canvas, ctx } = blank(w, h);
-  const bitmap = images.get(imageKey(layer));      // was images.get(layer.image)
+  const bitmap = images.get(imageKey(layer));
   if (!bitmap) return canvas;
   ctx.drawImage(bitmap, 0, 0);
   if (layer.color !== null) {
@@ -21,7 +24,9 @@ function layerRaster(layer: Layer, images: Bitmaps, w: number, h: number) {
   }
   return canvas;
 }
+//#endregion
 
+//#region generate composited image
 export function composite(folder: Folder, images: Bitmaps, w: number, h: number): OffscreenCanvas {
   const out = blank(w, h);
   // A "base" is an unclipped node; clipped nodes above it only show where it does.
@@ -64,8 +69,10 @@ export function composite(folder: Folder, images: Bitmaps, w: number, h: number)
   return out.canvas;
 }
 
+// generate full image from document root
 export function render(canvas: HTMLCanvasElement, root: Folder, images: Bitmaps) {
   const ctx = canvas.getContext("2d")!;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (canvas.width && canvas.height) ctx.drawImage(composite(root, images, canvas.width, canvas.height), 0, 0);
 }
+//#endregion

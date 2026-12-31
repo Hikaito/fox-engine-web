@@ -1,6 +1,6 @@
 import { createFolder} from "../document/nodes";
 import type { Folder, Node } from "../document/nodes";
-import { History, setProp } from "../action/history";
+import { History, setProp } from "../services/history";
 import { makeButton as mkButton, makeElement as mkEl } from "./shortcuts";
 
 //#region splice

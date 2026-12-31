@@ -1,35 +1,37 @@
 import "./style.css";
 import { exportInstance, exportProject } from "./modules/io/saveFiles";
-import { readInstance, importZip } from "./modules/io/loadFiles";
-import { type Loaded, type Project} from "./modules/io/ioCore";
-import { clearAll, load, save } from "./modules/io/storage";
-import { cloneNode, createFolder, createInstance, createLayer, type Doc, type Node } from "./modules/document/nodes";
-import { loadDoc, imagePaths} from "./modules/document/operations.ts";
+import { readInstance, importZip, findProject } from "./modules/io/loadFiles";
+import { type Loaded} from "./modules/io/ioCore";
+import { clearAll, load, save } from "./modules/services/storage.ts";
+import { cloneNode, createFolder, createInstance, type Doc, type Node } from "./modules/document/nodes";
+import { imagePaths} from "./modules/document/operations.ts";
 import { imageKey, stamp } from "./modules/document/sources";
-import { History } from "./modules/action/history";
+import { History } from "./modules/services/history.ts";
 import { renderLayerView } from "./modules/ui/layerView";
-import { render, type Bitmaps } from "./modules/ui/preview";
+import { render, type Bitmaps } from "./modules/services/preview.ts";
 import { renderProjectMenu } from "./modules/ui/projectMenu";
+import { createTopbar} from "./modules/ui/topbar";
+import { makeButton} from "./modules/ui/shortcuts.ts";
+import { saveImage } from "./modules/io/saveImage.ts";
 
+//#region "global constants"
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("canvas");
-
+const images: Bitmaps = new Map();
+const history = new History(refresh);
 let projects: Loaded[] = [];
 let instance: Doc | null = null;
-const images: Bitmaps = new Map();
 let selected: Node | null = null;
+const report = (error: unknown) => {$("status").textContent = `That didn’t work: ${(error as Error).message}`;};
+//#endregion
 
-const report = (error: unknown) => {
-  $("status").textContent = `That didn’t work: ${(error as Error).message}`;
-};
-
+//#region display functions
 function refresh() {
   if (!instance) return;
   render(canvas, instance.root, images);
   renderLayerView($("layers"), instance.root, history, selected, (node) => { selected = node; refresh(); });
   save("instance", instance).catch(report);
 }
-const history = new History(refresh);
 
 function show(next: Doc) {
   stamp(next.root, next.projectId); // for instances saved before multiple projects
@@ -38,7 +40,30 @@ function show(next: Doc) {
   history.clear();
   refresh();
 }
+//#endregion
 
+//#region topbar setup
+const topbar = createTopbar(document.getElementById("topbar")!, makeButton, {
+  addProject: (file) => attempt(() => openProject(file), "Project added."),
+  importInstance: (file) => attempt(async () => show(await readInstance(file, projects)), "Instance imported."),
+  exportInstance: () => attempt(() => exportInstance(instance!), "Instance exported."),
+  exportProject: () => attempt(() => exportProject(instance!, projects), "Project exported."),
+  exportImage: () => attempt(() => saveImage(canvas, instance!.name), "Image exported."),
+  reset: () => resetProject(clearAll).catch(report),
+});
+
+async function attempt(action: () => void | Promise<void>, success: string) {
+  try {
+    await action();
+    $("status").textContent = success;
+  } catch (error) {
+    report(error);
+  }
+}
+//#endregion
+
+//#region project action controls
+// add nodes from a project to an instance
 function addNodes(nodes: Node[]) {
   if (!instance) return;
   const root = instance.root;
@@ -50,37 +75,7 @@ function addNodes(nodes: Node[]) {
   });
 }
 
-function findProject(zip: Project): Doc {
-  const candidates = ["project.json", ...zip.files.keys()].filter((p) => /\.(json|txt)$/i.test(p));
-  for (const path of candidates) {
-    const bytes = zip.files.get(path);
-    if (!bytes) continue;
-    try { return loadDoc(new TextDecoder().decode(bytes)); } catch { /* not a project file */ }
-  }
-
-  const root = createFolder("root");
-  const folders = new Map([["", root]]);
-  for (const path of [...zip.files.keys()].filter((p) => /\.png$/i.test(p)).sort()) {
-    const parts = path.split("/");
-    const fileName = parts.pop()!;
-    let parent = root;
-    let key = "";
-    for (const part of parts) {
-      key += `${part}/`;
-      let folder = folders.get(key);
-      if (!folder) {
-        folder = createFolder(part);
-        folders.set(key, folder);
-        parent.children.push(folder);
-      }
-      parent = folder;
-    }
-    parent.children.push(createLayer(fileName.replace(/\.png$/i, ""), path, path));
-  }
-  return { formatVersion: 1, projectId: `png:${zip.name}`, name: zip.name, root };
-}
-
-/** Decode a project's images and add it. The same project ID replaces the old copy. */
+//Decode a project's images and add it. The same project ID replaces the old copy.
 async function addProject(next: Loaded) {
   const id = next.project.projectId;
   stamp(next.project.root, id);
@@ -101,10 +96,7 @@ async function addProject(next: Loaded) {
   // The menu shows each project as a top-level folder.
   const menu = createFolder("menu");
   menu.children = projects.map(({ project }) => ({ ...project.root, name: project.name }));
-  renderProjectMenu($("menu"), menu, addNodes);
-  for (const button of ["openInstance", "saveInstance", "saveProject"]) {
-    $<HTMLButtonElement>(button).disabled = false;
-  }
+  renderProjectMenu(topbar.menu, menu, addNodes);
 }
 
 async function openProject(file: File) {
@@ -116,6 +108,14 @@ async function openProject(file: File) {
   await save("projects", projects);
 }
 
+export async function resetProject(clearAll: () => Promise<unknown>) {
+  if (!confirm("Start a new project? Anything you haven’t exported will be lost.")) return;
+  await clearAll();
+  location.reload();
+}
+//#endregion
+
+//#region load info from browser save state (must stay at bottom)
 async function restore() {
   const stored = await load<Loaded[]>("projects");
   if (!stored?.length) return;
@@ -124,38 +124,5 @@ async function restore() {
   $("status").textContent = "Your work was restored.";
 }
 
-async function attempt(action: () => void | Promise<void>, success: string) {
-  try {
-    await action();
-    $("status").textContent = success;
-  } catch (error) {
-    report(error);
-  }
-}
-
-function onPick(id: string, handle: (file: File) => Promise<void>, success: string) {
-  const input = $<HTMLInputElement>(id);
-  input.onchange = async () => {
-    const file = input.files?.[0];
-    if (file) await attempt(() => handle(file), success);
-    input.value = "";
-  };
-}
-
-onPick("file", openProject, "Project added. Pick items from the Project menu.");
-onPick("instanceFile", async (file) => show(await readInstance(file, projects)), "Instance imported.");
-
-$("openInstance").onclick = () => $("instanceFile").click();
-$("saveInstance").onclick = () => attempt(() => exportInstance(instance!), "Instance exported.");
-$("saveProject").onclick = () => attempt(() => exportProject(instance!, projects), "Project exported.");
-$("reset").onclick = async () => {
-  if (!confirm("Start a new project? Anything you haven’t exported will be lost.")) return;
-  try {
-    await clearAll();
-    location.reload();
-  } catch (error) {
-    report(error);
-  }
-};
-
 restore().catch(report);
+//#endregion

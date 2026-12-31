@@ -11,5 +11,5 @@ export function stamp(node: Node, projectId: string) {
   for (const s of sources(node)) s.projectId ??= projectId;
 }
 
-/** Image IDs are only unique within a project, so look images up by both. */
+//Image IDs are only unique within a project, so look images up by both.
 export const imageKey = (s: ImageSource) => `${s.projectId}/${s.image}`;
